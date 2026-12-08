@@ -1,0 +1,6 @@
+# pygame n'est plus mis à jour pour Python 3.14+ : on y utilise pygame-ce (même « import pygame »).
+pygame>=2.5,<3 ; python_version < "3.14"
+pygame-ce>=2.5.6 ; python_version >= "3.14"
+
+# Tests
+pytest>=8

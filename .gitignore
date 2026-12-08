@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.mypy_cache/
+# dossier de construction de la version navigateur
+app/
+# ne pas publier le livret des règles
+*.pdf
