@@ -1,139 +1,109 @@
-# Amora Pine en Python / Pygame
+# Amora Pine : version web
 
-Adaptation numérique personnelle du jeu de déduction **Amora Pine** (Junghee Choi et Wanjin Gill,
-édition française Miraludo). Le programme tient le rôle du maître du jeu.
+Jeu de déduction **Amora Pine** pour navigateur : React 19 + TypeScript + Vite, sans serveur.
+Le site est 100 % statique, donc hébergeable gratuitement sur **GitHub Pages**.
 
-## Installation
+Cette version reprend l'architecture et le comportement de la version Python/Pygame
+(mêmes règles, mêmes **seeds** : une seed donne exactement la même mine dans les deux versions),
+mais se charge en une fraction de seconde (≈ 80 Ko compressés) et s'adapte à tous les écrans.
 
-Python 3.10 ou plus récent.
+> **Avertissement** : projet de fan inspiré d'un jeu de société de Junghee Choi et Wanjin Gill
+> (édition française Miraludo), non affilié à leurs ayants droit.
+> Avant toute diffusion publique large ou commerciale, vérifiez les droits (nom, règles, visuels).
 
-```bash
-cd orapa_mine
-python -m venv .venv
-source .venv/bin/activate          # Windows : .venv\Scripts\activate
-pip install -r requirements.txt
-python main.py
-```
+## Démarrage rapide
 
-Sous Linux, la copie de la seed peut nécessiter `xclip`, `xsel` ou `wl-clipboard`.
-
-### Options de lancement
+Prérequis : **Node.js ≥ 22.18** (les tests s'exécutent directement en TypeScript).
 
 ```bash
-python main.py --seed K7Q2MX        # rejouer une mine précise
-python main.py --seed "K7Q2MX#DN"   # code complet, avec extensions
-python main.py --diamant --corps-noir
-python main.py --duel               # une seule proposition au lieu de deux
+npm install        # installe les dépendances (crée package-lock.json : à versionner)
+npm run dev        # serveur de développement : http://localhost:5173
+npm test           # 185 tests (moteur, contrôleur, parité avec la version Python)
+npm run typecheck  # vérification stricte des types
+npm run build      # site statique dans dist/
+npm run preview    # essayer le site construit
 ```
 
-## Version navigateur et GitHub Pages
+## Publier sur GitHub Pages
 
-La version navigateur est construite avec [pygbag](https://pypi.org/project/pygbag/), qui exécute
-Python dans la page : aucun serveur n'est nécessaire.
+1. Créez un dépôt GitHub et poussez ce dossier sur la branche `main`.
+2. Dans le dépôt : **Settings → Pages → Build and deployment → Source : « GitHub Actions »**.
+3. Chaque push sur `main` lance `.github/workflows/deploy.yml` : tests, construction, mise en ligne.
+4. Le jeu est disponible sur `https://<compte>.github.io/<depot>/`.
 
-### Essayer sur son ordinateur
+Le site utilise des chemins relatifs (`base: "./"`) : il fonctionne à la racine comme dans un sous-dossier.
+Pensez à versionner `package-lock.json` après le premier `npm install` : le workflow l'utilise alors (`npm ci`).
 
-```bash
-pip install pygbag==0.9.3
-python build_web.py --serve        # puis ouvrir http://localhost:8000
+## Seeds et liens de défi
+
+Le code de partie a la forme `SEED` ou `SEED#EXT` :
+
+| Code | Signification |
+| --- | --- |
+| `K7Q2MX` | partie de base (5 gemmes) |
+| `K7Q2MX#D` | + extension Diamant |
+| `K7Q2MX#N` | + extension Corps noir |
+| `K7Q2MX#DN` | + Diamant et Corps noir |
+
+La seed est normalisée (majuscules, caractères non imprimables retirés) puis alimente un
+générateur Mersenne Twister **compatible avec `random.Random` de Python** : même seed, même mine.
+
+Le bouton **Lien** copie une adresse de défi, par exemple `…/?seed=K7Q2MX%23DN`.
+L'adresse du navigateur suit la partie en cours : copier l'URL suffit pour partager.
+Sans paramètre `seed`, une partie aléatoire est lancée.
+
+## S'adapter à tous les écrans
+
+* Le plateau est un **SVG à `viewBox` fixe** : il est redessiné net à n'importe quelle taille ou
+  densité de pixels, du petit téléphone à l'écran 4K, sans image bitmap.
+* **Deux mises en page** : colonne unique en portrait (plateau, outils, inventaire, historique,
+  barre d'actions collée en bas) ; deux colonnes en paysage ou sur grand écran (plateau à gauche,
+  panneaux à droite). Un mode compact existe pour les téléphones tenus en paysage.
+* Textes et boutons en `rem` avec une taille de base qui grandit avec l'écran ; boutons d'au moins
+  44 px sur les écrans tactiles, et zone de toucher des points du bord élargie à une case entière.
+* Souris, clavier (G/S/N, R/F, flèches, Échap, H…) et tactile : appui long = clic droit.
+* Respect de `prefers-reduced-motion`, rôles ARIA, focus visible, fenêtres natives `<dialog>`.
+
+## Architecture
+
+Même principe que la version Python : **aucune logique de jeu dans l'interface**.
+
+```
+src/
+├── engine/            Règles pures, sans DOM ni React
+│   ├── models.ts        Données : plateau, gemmes, orientations, ports, couleurs
+│   ├── prng.ts          SHA-512 + Mersenne Twister compatibles Python
+│   ├── engine.ts        Mélange des couleurs, trajets des ondes, génération, validation, session
+│   ├── history.ts       Journal des tours
+│   └── index.ts
+├── controller/        Machine à états de l'interface, indépendante de React
+│   ├── controller.ts    Actions, messages, confirmations, raccourcis, instantané immuable
+│   └── url.ts           Lecture/écriture des liens ?seed=
+└── ui/                Affichage uniquement (React)
+    ├── geometry.ts      Calculs de géométrie du plateau (purs, testés)
+    ├── theme.ts · hooks.ts · clipboard.ts · styles.css
+    ├── App.tsx · main.tsx
+    └── components/      Board (SVG), Panels, Dialogs, Gem, Swatch
+tests/                 node:test : moteur, contrôleur, géométrie, parité Python
+tools/                 gen_python_reference.py : régénère tests/fixtures/python_reference.json
 ```
 
-Le premier chargement est plus long.
-
-### Publier
-
-1. Créer un dépôt GitHub (public avec un compte gratuit), par exemple `orapa-mine`.
-2. Dans le dépôt : Settings, Pages, Source : **GitHub Actions**.
-3. Envoyer le contenu de ce dossier sur la branche `main`, dossier caché `.github` compris :
-
-```bash
-git init -b main
-git add .
-git commit -m "Amora Pine"
-git remote add origin https://github.com/VOTRE_PSEUDO/orapa-mine.git
-git push -u origin main
-```
-
-4. Suivre l'onglet Actions. Le jeu sera à `https://VOTRE_PSEUDO.github.io/orapa-mine/`.
-
-Chaque envoi sur `main` relance les tests puis republie le site.
-
-Pour défier un ami, ajoutez le code à l'adresse : `.../orapa-mine/?seed=K7Q2MX`. Avec extensions,
-écrivez `%23` à la place du `#` : `?seed=K7Q2MX%23DN`.
-
-Dans le navigateur, « Coller » ouvre une boîte de saisie. L'écran est conçu en 1280 x 800 : il sera
-petit sur un téléphone.
+Le contrôleur publie un `Snapshot` immuable lu par React via `useSyncExternalStore` ; les
+dépendances (hasard, presse-papiers, horloge) sont injectées, ce qui rend tout testable.
+Invariant de secret : tant que la partie est en cours, aucune information sur la solution
+n'existe dans l'état exposé à l'interface.
 
 ## Tests
 
-```bash
-python -m pytest
-```
+`npm test` exécute 185 tests avec le lanceur intégré de Node :
 
-Les tests n'ont pas besoin de Pygame. Ils rejouent notamment les exemples de rayons et les schémas
-de couleurs du livret.
+* **moteur** : règles du livret (12 figures), mélange des couleurs, placement, déductibilité,
+  générateur, sessions ;
+* **parité Python** : 224 mines et 36 réponses d'ondes comparées à des valeurs produites par la
+  version Python (`tests/fixtures/python_reference.json`), plus 1 500 tirages du générateur ;
+* **contrôleur** : scénarios et test de robustesse de 20 000 actions aléatoires avec vérification
+  du secret ;
+* **géométrie** et **liens**.
 
-## Arborescence
-
-```
-orapa_mine/
-├── main.py            point d'entrée et boucle principale
-├── models.py          données pures : grille, gemmes, orientations, points du bord
-├── engine.py          règles : seed, placement, ondes, couleurs, victoire, partie
-├── history.py         historique des tours et filtres
-├── ui_pygame.py       affichage et saisie (aucun calcul de trajectoire)
-├── web/main.py        point d'entrée de la version navigateur
-├── build_web.py       assemble et construit la version navigateur
-├── .github/workflows/pages.yml   publication sur GitHub Pages
-├── requirements.txt
-├── pytest.ini
-└── tests/
-    └── test_engine.py
-```
-
-## Comment jouer
-
-1. Cliquez un point du bord (1-18, A-R) : le point de sortie et la couleur s'affichent.
-2. Ou choisissez « Sonder une case » (S) et cliquez une case.
-3. Posez vos hypothèses avec les gemmes de l'inventaire, annotez des cases (N).
-4. Cliquez « Valider la solution ».
-
-| Commande | Effet |
-|---|---|
-| G / S / N | placer des gemmes / sonder une case / annoter |
-| R, molette, clic droit sur une case vide | pivoter |
-| F | retourner (miroir) |
-| Clic sur une gemme posée | la reprendre |
-| Clic droit ou Suppr sur une gemme | la retirer |
-| Flèches haut et bas | parcourir l'historique |
-| H / Échap | aide / fermer, désélectionner |
-
-Pendant la partie, l'animation d'un tir ne montre que l'entrée et la sortie : le trajet révélerait
-la mine. Après la fin de partie, cliquez un point du bord ou une ligne de l'historique pour voir le
-trajet complet, ou « Tous les trajets ».
-
-## Seed et défis entre amis
-
-* Le bouton « Copier » donne le code de la partie ; l'ami le colle dans « Saisir une seed ».
-* Les extensions font partie du code : `#D` (Diamant), `#N` (Corps noir), `#DN` (les deux).
-* La casse et les espaces autour sont ignorés.
-* Les deux joueurs doivent utiliser la même version du programme.
-
-## Choix d'application des règles
-
-| Point | Choix retenu |
-|---|---|
-| Numérotation | haut 1-10, droite 11-18, gauche A-H, bas I-R |
-| Règle d (contacts) | aucun segment de bord commun, diagonale comprise ; contact par un point permis |
-| Règle e (gemme cachée) | chaque gemme doit être atteinte en ligne droite depuis au moins un point du bord. Exiger la visibilité depuis les quatre côtés invaliderait le plateau d'exemple du livret |
-| Parallélogramme rouge | peut être retourné. Pour l'interdire : `flippable=False` dans `GEM_SPECS` (`models.py`), ce qui change les mines produites par les seeds |
-| Orange clair | rouge + jaune + blanc : seule combinaison non illustrée dans le livret, déduite par analogie |
-| Diamant | petit triangle de tangram (base 2 cases, hauteur 1) |
-| Corps noir | rectangle 2 × 1 |
-| Case sondée | la réponse donne la couleur, jamais la forme ; une demi-case compte comme occupée |
-| Question déjà posée | gratuite, y compris depuis le point de sortie d'une onde connue |
-| Propositions | deux (mode maître du jeu) ou une (« duel »). Une proposition irrégulière est refusée sans être décomptée |
-| Équité | une mine que ni les ondes ni les cases ne permettraient de départager d'une autre est écartée au tirage |
-
-**Non inclus** : la partie à deux en alternance (chacun cachant sa mine, avec tour de réponse) et
-le suivi de plusieurs prospecteurs.
+Pour régénérer la référence Python :
+`python tools/gen_python_reference.py <dossier_amora_pine> tests/fixtures/python_reference.json`.
